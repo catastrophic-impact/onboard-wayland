@@ -43,4 +43,18 @@ EOF
 export FONTCONFIG_FILE="$DATA/cache/fonts.conf"
 
 cd "$HERE/opt/onboard" || exit 1
+
+# Debug helper: open only the settings window in the foreground so errors are
+# visible. If it is stuck before the window opens, print where after 15 s.
+if [ "${1:-}" = "--settings" ]; then
+    exec "$HERE/usr/bin/python3" -X faulthandler -c "
+import faulthandler
+from gi.repository import GLib
+faulthandler.dump_traceback_later(15)
+# stops the dump once the main loop is running, i.e. the window is up
+GLib.timeout_add_seconds(5, lambda: faulthandler.cancel_dump_traceback_later())
+from Onboard.settings import Settings
+Settings(False)
+"
+fi
 exec "$HERE/usr/bin/python3" "$HERE/opt/onboard/onboard" "$@"

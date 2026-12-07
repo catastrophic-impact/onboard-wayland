@@ -8,3 +8,5 @@
 - Typing on Wayland: uses uinput; asks once to install the udev rule (needs admin password) when /dev/uinput is not accessible
 - Click buttons: replay clicks through a uinput virtual mouse when available (XTest does not reach native Wayland windows everywhere)
 - Remember the chosen theme/layout between AppImage starts (settings no longer store the changing mount path)
+- Added packaging/appimage/build-in-distrobox.sh (one-command AppImage build) and icon PNG step for appimagetool
+- AppImage: --settings debug mode; README troubleshooting section

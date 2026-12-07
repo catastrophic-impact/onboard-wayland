@@ -78,7 +78,7 @@ for l in gtk-3.so.0 gdk-3.so.0 girepository-1.0.so.1 rsvg-2.so.2 gtk-layer-shell
 done
 
 # the current appimagetool wants a top level PNG icon and .DirIcon
-convert -background none -resize 256x256 "$ICON" "$APPDIR/onboard.png"
+rsvg-convert -w 256 -h 256 "$ICON" -o "$APPDIR/onboard.png"
 cp "$APPDIR/onboard.png" "$APPDIR/.DirIcon"
 
 cd "$ROOT/dist"
