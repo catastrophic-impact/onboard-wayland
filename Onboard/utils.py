@@ -35,6 +35,8 @@ from contextlib import contextmanager
 import logging
 from functools import reduce
 
+import Onboard.Portable as Portable
+
 # GLib is imported lazily inside some functions so that
 # `import Onboard.utils` (triggered by Onboard/__init__.py) stays gi-free.
 # The ./onboard launcher relies on this to avoid pulling gi into the parent
@@ -1555,6 +1557,10 @@ class XDGDirs:
         """
         User specific config directory.
         """
+        portable_dir = Portable.get_dir()
+        if portable_dir:
+            return os.path.join(portable_dir, "config", file or "")
+
         path = os.environ.get("XDG_CONFIG_HOME")
         if path and not os.path.isabs(path):
             _logger.warning("XDG_CONFIG_HOME doesn't contain an absolute path,"
@@ -1613,6 +1619,10 @@ class XDGDirs:
         """
         User specific data directory.
         """
+        portable_dir = Portable.get_dir()
+        if portable_dir:
+            return os.path.join(portable_dir, "data", file or "")
+
         path = os.environ.get("XDG_DATA_HOME")
         if path and not os.path.isabs(path):
             _logger.warning("XDG_DATA_HOME doesn't contain an absolute path,"

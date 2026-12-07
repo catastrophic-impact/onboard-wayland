@@ -27,3 +27,9 @@ Onboard/pypredict/lm.cpython-*-x86_64-linux-gnu.so
 Onboard/__pycache__/
 Onboard/pypredict/__pycache__/
 .env.debian.maintainer
+dist/
+
+# local dev notes (never committed)
+CLAUDE.md
+DEVNOTES.md
+devnotes/

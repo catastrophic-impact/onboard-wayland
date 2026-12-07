@@ -1,0 +1,46 @@
+#!/bin/sh
+# Portable launcher: Onboard's settings and caches go into onboard-data/
+# next to the AppImage.
+HERE="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+BASE="$(dirname "$(readlink -f "${APPIMAGE:-$HERE}")")"
+DATA="$BASE/onboard-data"
+mkdir -p "$DATA/cache" || { echo "onboard: cannot create $DATA (read-only folder?)" >&2; exit 1; }
+
+export ONBOARD_PORTABLE_DIR="$DATA"
+export XDG_CACHE_HOME="$DATA/cache"
+
+# XWayland keeps the keyboard from taking focus without installing a KWin
+# rule or a GNOME extension into the user's home.
+if [ -z "$GDK_BACKEND" ]; then
+    export GDK_BACKEND=x11
+    export ONBOARD_AUTO_XWAYLAND=1
+fi
+
+export PATH="$HERE/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PYTHONHOME="$HERE/usr"
+export PYTHONPATH="$HERE/opt/onboard:$HERE/usr/lib/python3/dist-packages"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
+export GIO_MODULE_DIR="$HERE/usr/lib/gio/modules"
+export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/onboard-schemas"
+# Host data (themes, icons, desktop schemas) first, bundled as fallback.
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$HERE/usr/share"
+unset GTK_PATH GTK_MODULES GTK_IM_MODULE GTK_EXE_PREFIX GIO_EXTRA_MODULES
+
+# These two need absolute paths, and the mount point changes every start.
+sed "s|@APPDIR@|$HERE|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache.in" > "$DATA/cache/loaders.cache"
+export GDK_PIXBUF_MODULE_FILE="$DATA/cache/loaders.cache"
+cat > "$DATA/cache/fonts.conf" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <dir>$HERE/usr/share/fonts-bundled</dir>
+  <cachedir>$DATA/cache/fontconfig</cachedir>
+</fontconfig>
+EOF
+export FONTCONFIG_FILE="$DATA/cache/fonts.conf"
+
+cd "$HERE/opt/onboard" || exit 1
+exec "$HERE/usr/bin/python3" "$HERE/opt/onboard/onboard" "$@"

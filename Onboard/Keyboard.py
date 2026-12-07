@@ -46,6 +46,7 @@ from Onboard.KeyboardPopups        import TouchFeedback
 from Onboard.Sound                 import Sound
 from Onboard.ClickSimulator        import (ClickSimulator,
                                            CSButtonMapper, CSFloatingSlave)
+from Onboard.ClickOverlay       import CSOverlay
 from Onboard.Scanner               import Scanner
 from Onboard.Timer                 import Timer, ProgressiveDelayTimer
 from Onboard.utils                 import (Modifiers, LABEL_MODIFIERS,
@@ -58,6 +59,7 @@ from Onboard.WordSuggestions       import WordSuggestions
 from Onboard.canonical_equivalents import canonical_equivalents
 from Onboard.CharacterPalette      import CharacterPalettePanel
 from Onboard                       import WaylandUtils
+from Onboard                       import UinputSetup
 
 import Onboard.osk as osk
 
@@ -330,7 +332,14 @@ class TextChangerKeyStroke(TextChanger):
     def _update_key_synth(self):
         key_synth_id = KeySynthEnum(config.keyboard.key_synth)
         if key_synth_id == KeySynthEnum.AUTO:
-            if WaylandUtils.is_wayland():
+            if WaylandUtils.is_xwayland():
+                # XTest only reaches X11 windows on older compositors, so
+                # prefer uinput but keep XTest as fallback.
+                key_synth_candidates = [
+                    KeySynthEnum.UINPUT,
+                    KeySynthEnum.XTEST,
+                    KeySynthEnum.ATSPI]
+            elif WaylandUtils.is_wayland():
                 # XTest doesn't work under Wayland (no XTEST extension to the
                 # compositor). uinput is the most reliable native-like path
                 # provided /dev/uinput is writable; AT-SPI is the universal
@@ -411,6 +420,13 @@ class TextChangerKeyStroke(TextChanger):
                      .format(key_synth_id))
 
         self._key_synth = key_synth
+
+        # No access to /dev/uinput: offer a one-time setup, then try again.
+        if uinput_failed_reason is not None and \
+           key_synth_id != KeySynthEnum.UINPUT and \
+           (WaylandUtils.is_wayland() or WaylandUtils.is_xwayland()):
+            GLib.idle_add(lambda: UinputSetup.offer_setup(
+                config.user_dir, lambda ok: self._update_key_synth()) and False)
 
     def cleanup(self):
         # Somehow keyboard objects don't get released
@@ -898,7 +914,11 @@ class Keyboard(WordSuggestions):
             view.update_touch_input_mode()
 
     def update_click_sim(self):
-        if config.is_event_source_xinput():
+        if WaylandUtils.is_xwayland():
+            # XInput can't see clicks on native Wayland windows
+            clicksim = CSOverlay(self)
+
+        elif config.is_event_source_xinput():
             # XInput click simulator
             # Recommended, but requires the XInput event source.
             clicksim = CSFloatingSlave(self)

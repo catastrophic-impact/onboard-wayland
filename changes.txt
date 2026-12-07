@@ -1,0 +1,10 @@
+- Forked from onboard-osk/onboard 1.4.4-7.
+- Ignore local-only note files in git.
+- Portable mode: with ONBOARD_PORTABLE_DIR set, settings and user data stay in that folder.
+- AppImage build script and portable launcher: bundles Python, GTK and DejaVu font; data kept in onboard-data/ beside it.
+- AppImage runs through XWayland so nothing is installed into the user's home.
+- Fixed right/middle/double/drag click buttons doing nothing on native Wayland apps (right click verified on KDE).
+- Click overlay: handle touchscreen taps and log overlay events
+- Typing on Wayland: uses uinput; asks once to install the udev rule (needs admin password) when /dev/uinput is not accessible
+- Click buttons: replay clicks through a uinput virtual mouse when available (XTest does not reach native Wayland windows everywhere)
+- Remember the chosen theme/layout between AppImage starts (settings no longer store the changing mount path)

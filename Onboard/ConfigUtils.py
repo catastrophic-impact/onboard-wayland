@@ -40,6 +40,7 @@ require_gi_versions()
 from gi.repository import GLib, Gio
 
 from Onboard.Exceptions import SchemaError
+import Onboard.Portable as Portable
 from Onboard.utils import pack_name_value_list, unpack_name_value_list, \
                           unicode_str
 import Onboard.osk as osk
@@ -82,7 +83,7 @@ class ConfigObject(object):
                               .format(self.schema))
 
         # create gsettings object and its python properties
-        self.settings = Gio.Settings.new(self.schema)
+        self.settings = Portable.new_settings(self.schema)
         for gskey in list(self.gskeys.values()):
             gskey.settings = self.settings
             self._setup_property(gskey)

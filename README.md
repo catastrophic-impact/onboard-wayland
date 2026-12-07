@@ -1,18 +1,107 @@
-# Onboard 1.4.4-7
+# Onboard for Wayland (portable AppImage)
+
+A fork of [Onboard](https://github.com/onboard-osk/onboard), the on-screen
+keyboard, packaged as a single portable **AppImage** that works on Wayland.
 
 ![onb](https://github.com/onboard-osk/onboard/blob/main/onboard.png)
 
 ![onb](https://github.com/onboard-osk/onboard/blob/main/Onboard.gif)
 
-## Description
+## Why
 
-Onboard is an on-screen keyboard designed for users who cannot easily use
-a physical keyboard, including tablet users and people with mobility impairments.
-It works out of the box without requiring manual configuration,
-automatically reading the keyboard layout from the X server.
+The keyboards built into desktops are inconsistent (some do not appear for
+every app), usually lack F-keys and mouse-click buttons, often cannot be moved
+or resized, and cannot always be opened by hand. Onboard has all of these. This
+fork makes it run as a self-contained download on Wayland desktops.
 
-Onboard mainly supports X11, but there is an experimental Wayland support.
-See [README.WAYLAND.md](README.WAYLAND.md) for setup instructions and known limitations.
+## Tested on KDE Plasma only
+
+This was developed, tested and used on **KDE Plasma 6 (Wayland)**, including a
+touchscreen machine. Typing, the mouse-click buttons (right, middle, double
+click, drag), themes, moving/resizing, the floating icon and the settings
+window were tried there.
+
+It **may or may not work on GNOME or other desktop environments**. The author
+has not tested those. Reports are welcome, but there is no promise of support.
+
+## Using the AppImage
+
+Download `Onboard-<version>-x86_64.AppImage` from the Releases page, then:
+
+    chmod +x Onboard-*-x86_64.AppImage
+    ./Onboard-*-x86_64.AppImage
+
+- x86_64 only. If your system lacks FUSE 2, run it with
+  `--appimage-extract-and-run`.
+- **Portable:** everything is self-contained. Settings and your own themes live
+  in an `onboard-data/` folder created next to the AppImage. Nothing is
+  written to your home folder or `~/.config`. Move or delete the folder to
+  move or reset the settings.
+- Add `--debug=info` to see a log in the terminal.
+- A fresh start shows a small floating icon (64x64 pixels) when the keyboard is
+  hidden. Drag its edges to resize it.
+
+### One-time setup for typing
+
+On Wayland, Onboard types by creating a virtual keyboard through `/dev/uinput`,
+which normally only root may use. If that is not available, Onboard asks once
+whether to install a small udev rule
+(`/etc/udev/rules.d/72-onboard-uinput.rules`). This needs your administrator
+password (a normal graphical prompt). Nothing else on the system is changed.
+You can also choose "Not now" or "Don't ask again", but typing into other
+applications will not work without it. The same device is used to send the
+right/middle/double/drag clicks.
+
+## What differs from upstream Onboard
+
+- Portable AppImage build (`packaging/appimage/`) and portable settings
+  (`ONBOARD_PORTABLE_DIR`).
+- The AppImage runs through XWayland so it can stay out of the way of focus
+  without installing window rules or shell extensions into your home.
+- Typing and mouse clicks go through uinput; the click buttons also work on a
+  touchscreen.
+- The chosen theme and layout are remembered even though an AppImage mounts
+  itself in a different place at every start.
+
+## Known limits
+
+- Tested on KDE Plasma only (see above).
+- Hover click does not work (it needs mousetweaks, which is not bundled).
+- Translations are not bundled.
+- Replacing the desktop's own on-screen keyboard is not implemented.
+
+## Building the AppImage
+
+Build inside an Ubuntu 22.04 container or machine (for the widest
+compatibility):
+
+    sudo apt-get install -y build-essential pkg-config git \
+      libcanberra-dev libdconf-dev libgtk-3-dev libhunspell-dev libxkbfile-dev \
+      libxtst-dev libudev-dev libwayland-dev libxkbcommon-dev python3-dev \
+      python3-setuptools python3-cairo python3-distutils-extra python3-packaging \
+      python3-gi python3-gi-cairo python3-dbus gir1.2-gdkpixbuf-2.0 \
+      gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 iso-codes librsvg2-common \
+      gir1.2-ayatanaappindicator3-0.1 gir1.2-atspi-2.0 gir1.2-gtklayershell-0.1 \
+      xdg-utils curl file hunspell fonts-dejavu-core dconf-gsettings-backend \
+      gsettings-desktop-schemas imagemagick x11-utils
+    python3 setup.py build
+    sh packaging/appimage/build.sh      # result in dist/
+
+The script downloads linuxdeploy on first use.
+
+## License and credits
+
+GPL-3.0-or-later, like Onboard. See [COPYING](COPYING). All credit for Onboard
+itself goes to the upstream authors, see [AUTHORS](AUTHORS). This fork only
+adds the Wayland/AppImage work. For problems specific to this fork, use this
+repository's issues; for Onboard in general see the upstream project.
+
+---
+
+# Upstream Onboard documentation
+
+The text below is from the upstream README and describes building and
+installing Onboard from source and as distribution packages.
 
 ## Building from Source
 Find below short instructions on how to build Onboard straight from this

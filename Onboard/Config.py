@@ -27,6 +27,7 @@ File containing Config singleton.
 from __future__ import division, print_function, unicode_literals
 
 import os
+import re
 import sys
 import locale
 import ctypes.util
@@ -53,6 +54,7 @@ from Onboard.definitions    import DesktopEnvironmentEnum, \
                                    RepositionMethodEnum, \
                                    Handle, DockingEdge, DockingMonitor
 from Onboard.ConfigUtils    import ConfigObject
+import Onboard.Portable       as Portable
 from Onboard.ClickSimulator import CSMousetweaks0, CSMousetweaks1
 from Onboard.Exceptions     import SchemaError
 from importlib.metadata import PackageNotFoundError, version
@@ -104,6 +106,20 @@ DEFAULT_ICP_WIDTH          = 64
 
 DEFAULT_LAYOUT             = "Compact"
 DEFAULT_THEME              = "Classic Onboard"
+
+
+def _portable_resource_name(value):
+    """
+    Settings must not contain paths into the install dir, because the
+    AppImage mounts itself in a new place at every start. Reduce such a path
+    (also one left over from an earlier start) to its plain name.
+    """
+    if isinstance(value, str) and value.startswith("/"):
+        m = re.match(r".*/opt/onboard/(?:layouts|themes)/([^/]+)"
+                     r"\.(?:onboard|theme|colors)$", value)
+        if m:
+            return m.group(1)
+    return value
 DEFAULT_COLOR_SCHEME       = "Classic Onboard"
 
 START_ONBOARD_XEMBED_COMMAND = "onboard --xid"
@@ -395,7 +411,7 @@ class Config(ConfigObject):
         self._image_search_paths = []
 
         # migrate old user dir ".sok" or ".onboard" to XDG data home
-        if not os.path.exists(self.user_dir):
+        if not Portable.get_dir() and not os.path.exists(self.user_dir):
             old_user_dir = os.path.join(os.path.expanduser("~"), ".onboard")
             if not os.path.exists(old_user_dir):
                 old_user_dir = os.path.join(os.path.expanduser("~"), ".sok")
@@ -415,7 +431,7 @@ class Config(ConfigObject):
                 # information will be lost.
                 try:
                     filter = lambda x: os.path.splitext(os.path.basename(x))[0]
-                    s = Gio.Settings.new(SCHEMA_ONBOARD)
+                    s = Portable.new_settings(SCHEMA_ONBOARD)
                     s["layout"] = filter(s["layout"])
                     s["theme"] = filter(s["theme"])
                     s["system-theme-associations"] = \
@@ -717,6 +733,10 @@ class Config(ConfigObject):
         """
         ConfigObject.init_from_gsettings(self)
 
+        # Portable settings start fresh; never import the host's old ones.
+        if Portable.get_dir():
+            return
+
         # --- onboard 0.97 -> 0.98 --------------------------------------------
         format = Version.from_string(self.schema_version)
         if format < SCHEMA_VERSION_0_98:
@@ -859,6 +879,24 @@ class Config(ConfigObject):
 
 
     ##### property helpers #####
+    def _unpack_theme(self, value):
+        return _portable_resource_name(value)
+
+    def _pack_theme(self, value):
+        return _portable_resource_name(value)
+
+    def _unpack_layout(self, value):
+        return _portable_resource_name(value)
+
+    def _pack_layout(self, value):
+        return _portable_resource_name(value)
+
+    def _unpack_system_theme_associations(self, value):
+        return {k: _portable_resource_name(v) for k, v in value.items()}
+
+    def _pack_system_theme_associations(self, value):
+        return {k: _portable_resource_name(v) for k, v in value.items()}
+
     def _unpack_key_label_overrides(self, value):
         return self.unpack_string_list(value, "a{s[ss]}")
 
@@ -882,7 +920,8 @@ class Config(ConfigObject):
 
     def get_layout_filename(self):
         gskey = self.layout_key
-        return self.find_layout_filename(gskey.value, gskey.key,
+        return self.find_layout_filename(_portable_resource_name(gskey.value),
+                                     gskey.key,
                                      self.LAYOUT_FILE_EXTENSION,
                                      os.path.join(self.install_dir,
                                                   "layouts", DEFAULT_LAYOUT +
@@ -1969,6 +2008,16 @@ class ConfigTheme(ConfigObject):
         self.key_style_notify_add(callback)
         self.key_shadow_strength_notify_add(callback)
         self.key_shadow_size_notify_add(callback)
+
+    def _unpack_color_scheme_filename(self, value):
+        # needs a full path; re-point an old install dir path at this one
+        name = _portable_resource_name(value)
+        if name != value:
+            path = os.path.join(self.parent.install_dir, "themes",
+                                name + ".colors")
+            if os.path.isfile(path):
+                return path
+        return value
 
     def _can_set_color_scheme_filename(self, filename):
         if not os.path.exists(filename):
