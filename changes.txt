@@ -10,3 +10,5 @@
 - Remember the chosen theme/layout between AppImage starts (settings no longer store the changing mount path)
 - Added packaging/appimage/build-in-distrobox.sh (one-command AppImage build) and icon PNG step for appimagetool
 - AppImage: --settings debug mode; README troubleshooting section
+- Portable mode: a running Onboard (installed copy or leftover) is stopped and replaced instead of the AppImage exiting silently.
+- Portable mode: tray icon is served from the portable folder so the desktop tray can find it.

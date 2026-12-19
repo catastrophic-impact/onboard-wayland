@@ -359,6 +359,7 @@ class BackendAppIndicator(BackendBase):
             AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         self._indicator.set_icon_full(self.icon_name,
                                       self.icon_desc)
+        self._set_portable_icon_theme_path()
 
         self._indicator.set_menu(menu._menu)
         self._indicator.set_secondary_activate_target(
@@ -374,6 +375,32 @@ class BackendAppIndicator(BackendBase):
         else:
             _logger.warning("AppIndicator lacks 'activate' signal, "
                             "left-click toggle unavailable")
+
+    def _set_portable_icon_theme_path(self):
+        """
+        The tray (e.g. KDE's) looks the icon up by name in its own icon
+        themes, which do not contain Onboard's icon when it only exists
+        inside the AppImage. Give it a stable folder in the portable data
+        dir (the AppImage mount point changes at every start).
+        """
+        from Onboard import Portable
+        base = Portable.get_dir()
+        if not base:
+            return
+        try:
+            src = os.path.join(config.install_dir or "", "icons", "hicolor",
+                               "scalable", self.icon_name + ".svg")
+            theme_dir = os.path.join(base, "cache", "icons")
+            dst_dir = os.path.join(theme_dir, "hicolor", "scalable", "apps")
+            os.makedirs(dst_dir, exist_ok=True)
+            import shutil
+            # flat copy for KDE's StatusNotifier, themed copy for GTK
+            shutil.copyfile(src, os.path.join(theme_dir, self.icon_name + ".svg"))
+            shutil.copyfile(src, os.path.join(dst_dir, self.icon_name + ".svg"))
+            self._indicator.set_icon_theme_path(theme_dir)
+            _logger.info("Tray icon theme path: '{}'".format(theme_dir))
+        except Exception as ex:
+            _logger.warning("Tray icon theme path not set: {}".format(ex))
 
     def _on_indicator_activate(self, *args):
         """

@@ -55,7 +55,7 @@ from Onboard.Exceptions      import LayoutFileError
 from Onboard.utils           import unicode_str
 from Onboard.Timer           import CallOnce, Timer
 from Onboard.WindowUtils     import show_confirmation_dialog
-from Onboard                import WaylandUtils
+from Onboard                import WaylandUtils, Portable
 import Onboard.osk as osk
 
 ### Config Singleton ###
@@ -75,6 +75,42 @@ class OnboardGtk(object):
     """
 
     keyboard = None
+
+    @staticmethod
+    def _replace_remote_instance(bus):
+        """
+        Portable mode: another Onboard (e.g. an installed copy, or one left
+        running) holds the D-Bus name. Stop it and take over, so this
+        portable copy and its settings are the ones in use.
+        Returns True when the name is free afterwards.
+        """
+        name = ServiceOnboardKeyboard.NAME
+        try:
+            pid = int(bus.get_object("org.freedesktop.DBus",
+                                     "/org/freedesktop/DBus")
+                      .GetConnectionUnixProcessID(
+                          name, dbus_interface="org.freedesktop.DBus"))
+            with open("/proc/{}/cmdline".format(pid), "rb") as f:
+                cmdline = f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+            _logger.info("Another Onboard is running (pid {}: {}), "
+                         "replacing it.".format(pid, cmdline.strip()))
+            if pid == os.getpid() or "onboard" not in cmdline.lower():
+                _logger.warning("Not stopping pid {}: not an Onboard "
+                                "process.".format(pid))
+                return False
+            for sig, timeout in ((signal.SIGTERM, 5.0), (signal.SIGKILL, 3.0)):
+                os.kill(pid, sig)
+                end = time.time() + timeout
+                while time.time() < end:
+                    if not bus.name_has_owner(name):
+                        _logger.info("Old Onboard stopped ({}).".format(
+                            signal.Signals(sig).name))
+                        return True
+                    time.sleep(0.1)
+            _logger.warning("Old Onboard did not stop.")
+        except Exception as ex:
+            _logger.warning("Could not replace running Onboard: {}".format(ex))
+        return False
 
     def __init__(self):
 
@@ -150,6 +186,12 @@ class OnboardGtk(object):
 
             # Embedded instances can't become primary instances
             if not config.xid_mode:
+                if has_remote_instance and \
+                   not config.options.allow_multiple_instances and \
+                   Portable.get_dir() and \
+                   self._replace_remote_instance(bus):
+                    has_remote_instance = False
+
                 if has_remote_instance and \
                    not config.options.allow_multiple_instances:
                     # Present remote instance
